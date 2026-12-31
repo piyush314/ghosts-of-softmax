@@ -69,6 +69,8 @@ jobs:
             name=$(basename "$nb" .ipynb)
             jupyter nbconvert --to html --execute "$nb" --output-dir docs/tutorials --output "$name.html"
           done
+      - name: Add canonical URLs and generate the sitemap
+        run: python scripts/build_pages_metadata.py
       - name: Upload Pages artifact
         if: github.ref == 'refs/heads/main' && github.event_name == 'push'
         uses: actions/upload-pages-artifact@v3
