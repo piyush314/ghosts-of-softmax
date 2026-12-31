@@ -1,11 +1,45 @@
-"""Set URLs on the complete Pages artifact, including nbconvert tutorials."""
+"""Add site navigation and canonical URLs to all Pages output, including tutorials."""
 
+import re
 from pathlib import Path
 from urllib.parse import quote
 from xml.etree import ElementTree as ET
 
 
 BASE_URL = "https://piyushsao.org/ghosts-of-softmax/"
+
+NAV_STYLE = """<style id="portfolio-style">
+html { scroll-padding-top: 4.5rem; }
+.portfolio-nav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .25rem 1rem;
+  padding: .65rem 0;
+  margin: 0 auto 1.5rem;
+  max-width: 68rem;
+  background: var(--bg, var(--jp-layout-color0, white));
+  color: var(--fg, var(--jp-ui-font-color1, #222));
+  border-bottom: 1px solid var(--border, #ccc);
+  font: 600 .85rem/1.5 system-ui, sans-serif;
+}
+.portfolio-nav a { color: var(--accent, #534ab7); text-decoration: underline; text-underline-offset: 3px; }
+</style>
+"""
+
+
+def navigation(relative: str) -> str:
+    companion = "<span>Ghosts of Softmax · Research companion</span>"
+    if relative:
+        companion = '<a href="/ghosts-of-softmax/">Ghosts of Softmax</a>'
+    return f'''
+<nav class="portfolio-nav" aria-label="Research site">
+  <a href="https://piyushsao.org/publications/#sao2026ghosts">← Piyush K. Sao / Publications</a>
+  {companion}
+</nav>'''
 
 
 def build(docs: Path) -> None:
@@ -25,10 +59,17 @@ def build(docs: Path) -> None:
         head, closing, body = markup.partition("</head>")
         if not closing or "<head>" not in head:
             raise ValueError(f"Missing HTML head in {path}")
-        head = head.removesuffix(tags)
+        head = head.removesuffix(tags).removesuffix(NAV_STYLE)
         if 'rel="canonical"' in head or 'property="og:url"' in head:
             raise ValueError(f"Conflicting canonical or og:url in {path}")
-        path.write_text(head + tags + closing + body, encoding="utf-8")
+        # Preserve any attributes that nbconvert added to the opening body tag.
+        opening = re.search(r"<body\b[^>]*>", body, re.IGNORECASE)
+        if not opening:
+            raise ValueError(f"Missing HTML body in {path}")
+        nav = navigation(relative)
+        prefix, content = body[:opening.end()], body[opening.end():]
+        body = prefix + nav + content.removeprefix(nav)
+        path.write_text(head + NAV_STYLE + tags + closing + body, encoding="utf-8")
         ET.SubElement(ET.SubElement(sitemap, "url"), "loc").text = url
 
     ET.indent(sitemap)
